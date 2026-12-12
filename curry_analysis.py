@@ -348,11 +348,15 @@ def future_conditionals(df, overall):
     p_three = overall["p_three"]
     p_two = overall["p_two"]
 
-    p_lead = int((df["lead"] == True).sum()) / total                                   # noqa: E712
-    p_three_given_lead = lead_and_three / int((df["lead"] == True).sum())              # noqa: E712
-    p_two_given_lead = lead_and_two / int((df["lead"] == True).sum())                  # noqa: E712
+    lead_total = int((df["lead"] == True).sum())                                       # noqa: E712
+    made_and_lead = int(((df["lead"] == True) & (df["result"] == True)).sum())         # noqa: E712
+
+    p_lead = lead_total / total
+    p_three_given_lead = lead_and_three / lead_total
+    p_two_given_lead = lead_and_two / lead_total
     p_three_given_made = made_and_three / overall["made"]
     p_two_given_made = made_and_two / overall["made"]
+    p_made_given_lead = made_and_lead / lead_total
 
     # Direct comparisons
     p_made_given_three = made_and_three / threes
@@ -372,10 +376,11 @@ def future_conditionals(df, overall):
     print(f"  3-pointers with a lead     count(3 AND Lead)  = {lead_and_three:>4,}")
     print(f"  Made 2-pointers            count(2 AND Made)  = {made_and_two:>4,}")
     print(f"  2-pointers with a lead     count(2 AND Lead)  = {lead_and_two:>4,}")
+    print(f"  Made shots with a lead     count(Made AND Lead)= {made_and_lead:>4,}")
     print()
     print(f"  count(3-pointers)  = {threes:>4,}   count(2-pointers)  = {twos:>4,}")
     print(f"  count(Made)        = {overall['made']:>4,}   count(Lead)        = "
-          f"{int((df['lead'] == True).sum()):>4,}")  # noqa: E712
+          f"{lead_total:>4,}")
     print(f"  count(All shots)   = {total:>4,}")
 
     # --- Derived conditional probabilities + Bayes verification -------------
@@ -432,6 +437,8 @@ def future_conditionals(df, overall):
         "p_lead": p_lead,
         "p_three_given_lead": p_three_given_lead,
         "p_two_given_lead": p_two_given_lead,
+        "made_and_lead": made_and_lead,
+        "p_made_given_lead": p_made_given_lead,
         "p_three_given_made": p_three_given_made,
         "p_two_given_made": p_two_given_made,
         "p_made_given_three": p_made_given_three,
@@ -447,21 +454,25 @@ def future_conditionals(df, overall):
 
 
 def past_conditionals(overall, future):
-    """Compute P(3|Made) and P(2|Made) with every intermediate value shown."""
+    """Compute P(3|Made), P(2|Made) and P(Lead|Made) via Bayes' Theorem."""
     banner("STEP 6: CONDITIONAL PROBABILITIES - PAST (RETROSPECTIVE) VIA BAYES")
 
     p_make = overall["p_make"]
     p_three = overall["p_three"]
     p_two = overall["p_two"]
+    p_lead = future["p_lead"]
     p_made_given_three = future["p_made_given_three"]
     p_made_given_two = future["p_made_given_two"]
+    p_made_given_lead = future["p_made_given_lead"]
 
     print("\n-- Notation mapping --")
-    print(f"  P(Made)     = {p_make:.6f}   (Step 3)")
-    print(f"  P(3)        = {p_three:.6f}   (Step 3)")
-    print(f"  P(2)        = {p_two:.6f}   (Step 3)")
-    print(f"  P(Made | 3) = {p_made_given_three:.6f}   (Step 5)")
-    print(f"  P(Made | 2) = {p_made_given_two:.6f}   (Step 5)")
+    print(f"  P(Made)       = {p_make:.6f}   (Step 3)")
+    print(f"  P(3)          = {p_three:.6f}   (Step 3)")
+    print(f"  P(2)          = {p_two:.6f}   (Step 3)")
+    print(f"  P(Lead)       = {p_lead:.6f}   (Step 3)")
+    print(f"  P(Made | 3)   = {p_made_given_three:.6f}   (Step 5)")
+    print(f"  P(Made | 2)   = {p_made_given_two:.6f}   (Step 5)")
+    print(f"  P(Made | Lead)= {p_made_given_lead:.6f}   (Step 5)")
 
     # --- P(3 | Made) --------------------------------------------------------
     print("\n-- P(3 | Made): given that a shot went in, was it a three? --")
@@ -491,16 +502,42 @@ def past_conditionals(overall, future):
           f" = {p_two_given_made:.6f}")
     print(f"  Result: {fmt(p_two_given_made)}")
 
+    # --- P(Lead | Made) -----------------------------------------------------
+    print("\n-- P(Lead | Made): given that a shot went in, was the team leading? --")
+    print(SUBSECTION_RULE)
+    print("  P(Lead|Made) = P(Made|Lead) * P(Lead) / P(Made)")
+    print(f"  Step 1: P(Made|Lead) = {p_made_given_lead:.6f}")
+    print(f"  Step 2: P(Lead)      = {p_lead:.6f}")
+    print(f"  Step 3: P(Made|Lead) * P(Lead) = "
+          f"{p_made_given_lead * p_lead:.6f}   <- P(Made AND Lead)")
+    print(f"  Step 4: P(Made)     = {p_make:.6f}")
+    p_lead_given_made = p_made_given_lead * p_lead / p_make
+    print(f"  Step 5: P(Lead|Made) = {p_made_given_lead * p_lead:.6f} / {p_make:.6f}"
+          f" = {p_lead_given_made:.6f}")
+    print(f"  Result: {fmt(p_lead_given_made)}")
+    print(f"  Direct count check : {future['made_and_lead']} / {overall['made']} = "
+          f"{future['made_and_lead'] / overall['made']:.6f}   "
+          f"({'MATCH' if abs(p_lead_given_made - future['made_and_lead'] / overall['made']) < 1e-12 else 'MISMATCH'})")
+    print(f"  Compared with P(Lead) = {p_lead:.6f}: "
+          f"{'ABOVE' if p_lead_given_made > p_lead else 'BELOW'} - "
+          f"Steph shoots better while leading "
+          f"(P(Made|Lead) = {p_made_given_lead:.6f} vs P(Made) = {p_make:.6f})")
+
     # --- Sanity check -------------------------------------------------------
     total = p_three_given_made + p_two_given_made
     print("\n-- Sanity check --")
     print(f"  P(3|Made) + P(2|Made) = {p_three_given_made:.6f} + "
           f"{p_two_given_made:.6f} = {total:.6f}")
     print(f"  Approximately 1.0: {'YES' if abs(total - 1.0) < 1e-9 else 'NO'}")
+    print("  Note: P(3|Made) and P(2|Made) partition the made shots (every made")
+    print("  shot is a 2 or a 3), so they sum to 1. P(Lead|Made) is a different")
+    print("  partition of the same made shots (leading vs. not leading) and is")
+    print("  therefore reported on its own, not added to the sum above.")
 
     return {
         "p_three_given_made": p_three_given_made,
         "p_two_given_made": p_two_given_made,
+        "p_lead_given_made": p_lead_given_made,
         "sanity_total": total,
     }
 
@@ -548,7 +585,15 @@ def print_summary(overall, binomial, future, past):
     print("\n=== SLIDE 4: Conditional Probabilities - Past ===")
     print(f"  P(3-pointer | Made)       : {fmt(past['p_three_given_made'])}")
     print(f"  P(2-pointer | Made)       : {fmt(past['p_two_given_made'])}")
+    print(f"  P(Lead | Made)            : {fmt(past['p_lead_given_made'])}")
     print(f"  Sanity check (sum = 1.0)  : {past['sanity_total']:.6f}")
+    print("\n  Supporting quantities:")
+    print(f"    P(Made | Lead)          : {fmt(future['p_made_given_lead'])}")
+    print(f"    P(Lead)                 : {fmt(future['p_lead'])}")
+    print(f"    P(Made | Lead) x P(Lead): "
+          f"{fmt(future['p_made_given_lead'] * future['p_lead'])}")
+    print(f"    count(Made AND Lead)    : {future['made_and_lead']} of "
+          f"{overall['made']} makes were taken while leading")
 
     print()
     print(SECTION_RULE)

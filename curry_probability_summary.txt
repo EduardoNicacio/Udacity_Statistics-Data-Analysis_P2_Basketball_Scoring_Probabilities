@@ -173,6 +173,7 @@ STEP 5: CONDITIONAL PROBABILITIES - FUTURE (FORWARD-LOOKING)
   3-pointers with a lead     count(3 AND Lead)  =  388
   Made 2-pointers            count(2 AND Made)  =  374
   2-pointers with a lead     count(2 AND Lead)  =  334
+  Made shots with a lead     count(Made AND Lead)=  395
 
   count(3-pointers)  =  786   count(2-pointers)  =  648
   count(Made)        =  703   count(Lead)        =  722
@@ -214,11 +215,13 @@ STEP 6: CONDITIONAL PROBABILITIES - PAST (RETROSPECTIVE) VIA BAYES
 ==============================================================================
 
 -- Notation mapping --
-  P(Made)     = 0.490237   (Step 3)
-  P(3)        = 0.548117   (Step 3)
-  P(2)        = 0.451883   (Step 3)
-  P(Made | 3) = 0.418575   (Step 5)
-  P(Made | 2) = 0.577160   (Step 5)
+  P(Made)       = 0.490237   (Step 3)
+  P(3)          = 0.548117   (Step 3)
+  P(2)          = 0.451883   (Step 3)
+  P(Lead)       = 0.503487   (Step 3)
+  P(Made | 3)   = 0.418575   (Step 5)
+  P(Made | 2)   = 0.577160   (Step 5)
+  P(Made | Lead)= 0.547091   (Step 5)
 
 -- P(3 | Made): given that a shot went in, was it a three? --
 ------------------------------------------------------------------------------
@@ -240,9 +243,25 @@ STEP 6: CONDITIONAL PROBABILITIES - PAST (RETROSPECTIVE) VIA BAYES
   Step 5: P(2|Made) = 0.260809 / 0.490237 = 0.532006
   Result: 0.5320  (53.20%)
 
+-- P(Lead | Made): given that a shot went in, was the team leading? --
+------------------------------------------------------------------------------
+  P(Lead|Made) = P(Made|Lead) * P(Lead) / P(Made)
+  Step 1: P(Made|Lead) = 0.547091
+  Step 2: P(Lead)      = 0.503487
+  Step 3: P(Made|Lead) * P(Lead) = 0.275453   <- P(Made AND Lead)
+  Step 4: P(Made)     = 0.490237
+  Step 5: P(Lead|Made) = 0.275453 / 0.490237 = 0.561878
+  Result: 0.5619  (56.19%)
+  Direct count check : 395 / 703 = 0.561878   (MATCH)
+  Compared with P(Lead) = 0.503487: ABOVE - Steph shoots better while leading (P(Made|Lead) = 0.547091 vs P(Made) = 0.490237)
+
 -- Sanity check --
   P(3|Made) + P(2|Made) = 0.467994 + 0.532006 = 1.000000
   Approximately 1.0: YES
+  Note: P(3|Made) and P(2|Made) partition the made shots (every made
+  shot is a 2 or a 3), so they sum to 1. P(Lead|Made) is a different
+  partition of the same made shots (leading vs. not leading) and is
+  therefore reported on its own, not added to the sum above.
 
 ==============================================================================
 STEP 7: SUMMARY - SLIDE-BY-SLIDE PROBABILITIES
@@ -280,7 +299,14 @@ STEP 7: SUMMARY - SLIDE-BY-SLIDE PROBABILITIES
 === SLIDE 4: Conditional Probabilities - Past ===
   P(3-pointer | Made)       : 0.4680  (46.80%)
   P(2-pointer | Made)       : 0.5320  (53.20%)
+  P(Lead | Made)            : 0.5619  (56.19%)
   Sanity check (sum = 1.0)  : 1.000000
+
+  Supporting quantities:
+    P(Made | Lead)          : 0.5471  (54.71%)
+    P(Lead)                 : 0.5035  (50.35%)
+    P(Made | Lead) x P(Lead): 0.2755  (27.55%)
+    count(Made AND Lead)    : 395 of 703 makes were taken while leading
 
 ==============================================================================
 END OF REPORT
